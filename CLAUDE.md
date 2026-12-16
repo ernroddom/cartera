@@ -110,3 +110,16 @@ y puede que le falten partes (universo de candidatas, valoraciones, proyección�
   cartera»), `renderUh`/`renderUe` (Universo: mosaicos suben/bajan y puntos por rentabilidad exigida). Logos en blanco y negro.
   En PC todo va en una columna de 1100 px (`@media (min-width:1181px){.wrap{max-width:1100px}}`). El contenido antiguo sigue
   debajo de cada banda. La app del hermano NO lleva el rediseño: se construye desde `fuente/hermano-base.html` (copia de v429).
+
+- **Copia de la web del amigo (v868, diciembre de 2026) — MANDA SOBRE LO ANTERIOR:** el usuario pidió su web «exactamente como la
+  suya». Su web es pública (github.com/alfmarpin-13/cartera, rama `main`; `*.github.io` no se puede abrir desde aquí, pero se clona
+  de github.com). Sus archivos van TAL CUAL en `fuente/amigo/` (`ORIGEN.txt` dice de qué commit salen) y `herramientas/construir.py`
+  (nuevo) construye `web/` desde ahí y le pone lo del usuario, cada cambio con comprobación de que encaja: logos de Alibaba y HEICO;
+  «Tu cartera hoy» en verde bosque `#2E4A3C` (solo en claro, PC); calendario con los dividendos anunciados por su agente (✓, fecha e
+  importe reales, «En tu hoja: …»; funciones `calDv`, `calConf`, `calHojaT`); `sw.js` sin tocar `hermano/`; `VERSION` propia (súbela
+  en cada cambio y por encima de la del amigo). Guarda los mismos datos en el móvil (`cartera-d`/`cartera-k`): el enlace del usuario
+  sigue valiendo. Prueba: `node <su repo>/herramientas/prueba/prueba_humo.js web` (con su demo.xlsx) y capturas con la hoja de ejemplo.
+  **Traer una versión nueva suya:** clonar su repo, copiar index.html, sw.js, manifest, iconos, arranque-*, fonts/, lib/, logos/ a
+  `fuente/amigo/` (+ los 2 logos propios), subir VERSION y construir; si un cambio no encaja, adaptarlo a su código nuevo.
+  `fuente/cartera.html` (v441) queda solo como archivo de lo anterior; la app del hermano sigue igual (`fuente/hermano-base.html`,
+  construida con `construir_base.py`, la antigua `construir.py`).

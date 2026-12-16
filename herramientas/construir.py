@@ -1,72 +1,139 @@
-# Construye la carpeta web/ (lista para GitHub Pages) a partir de fuente/.
+# Construye tu web (web/, lista para GitHub Pages) a partir de la de tu amigo, copiada tal cual en fuente/amigo/,
+# y le pone encima lo tuyo. No toca web/hermano/ (esa la hace construir_hermano.py).
 #   python3 herramientas/construir.py
-# Qué hace:
-#  1. Pone la cabecera de la página (icono, nombre en el iPhone, colores de la barra, no indexar en buscadores).
-#  2. Copia logos, fuentes (Inter y Newsreader), bibliotecas (SheetJS y Chart.js) e iconos junto a la página: nada se pide a otras webs.
-#  3. Mete las reglas de las fuentes dentro de la página (en lugar de pedirlas a Google Fonts).
-#  4. Añade la política de seguridad (CSP): solo se ejecutan los scripts de la propia página (por su huella sha256) y las dos
-#     bibliotecas; los datos solo se piden a script.google.com. IMPORTANTE: la huella se calcula aquí, así que cada vez que
-#     cambies cartera.html hay que volver a construir (si publicas el index.html viejo con código nuevo, la página no arranca).
-#  5. Escribe version.txt (la app lo consulta para avisar de que hay versión nueva y recargarse).
-#  6. Comprueba que no se cuela ningún ID de script (AKfy…), ni archivos .gs / appsscript.json.
-import os, re, sys, shutil, hashlib, base64, glob
-R=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
-F=os.path.join(R,"fuente")
-# HTML y SALIDA permiten construir otra versión (p. ej. la del hermano) con los mismos logos, fuentes e iconos
-OUT=os.path.abspath(os.environ.get("SALIDA",os.path.join(R,"web"))); HTML=os.environ.get("HTML",os.path.join(F,"cartera.html"))
-NOMBRE=os.environ.get("NOMBRE_APP","Cartera")   # el nombre bajo el icono en la pantalla de inicio del móvil
-src=open(HTML,encoding="utf-8").read()
-m=re.search(r'VER="(v\d+)"',src); assert m, "falta VER=\"vNNN\" en cartera.html"
-os.makedirs(OUT,exist_ok=True)
-cab="\n".join(['<!DOCTYPE html>','<html lang="es">','<meta charset="utf-8">',
- '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
- '<meta name="robots" content="noindex, nofollow">','<meta name="referrer" content="no-referrer">',
- '<meta name="apple-mobile-web-app-capable" content="yes">','<meta name="mobile-web-app-capable" content="yes">',
- f'<meta name="apple-mobile-web-app-title" content="{NOMBRE}">',
- '<meta name="theme-color" content="#E4E2DC" media="(prefers-color-scheme: light)">',
- '<meta name="theme-color" content="#0F0F0E" media="(prefers-color-scheme: dark)">',
- '<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">',
- '<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">',
- '<link rel="apple-touch-icon" href="apple-touch-icon.png">',
- '<link rel="manifest" href="manifest.webmanifest">'])+"\n"
-t=cab+src
-open(os.path.join(OUT,"version.txt"),"w").write(m.group(1)+"\n")
-shutil.copy(os.path.join(F,"icono","apple-touch-icon-180.png"),os.path.join(OUT,"apple-touch-icon.png"))
-for f in ("favicon-32.png","favicon-64.png"): shutil.copy(os.path.join(F,"icono",f),os.path.join(OUT,f))
-# Android: con el manifiesto, la web añadida a la pantalla de inicio se abre a pantalla completa, con su nombre e icono
-for f in ("icon-192.png","icon-512.png"): shutil.copy(os.path.join(F,"icono",f),os.path.join(OUT,f))
-import json
-open(os.path.join(OUT,"manifest.webmanifest"),"w",encoding="utf-8").write(json.dumps({
- "name":NOMBRE,"short_name":NOMBRE,"start_url":"./","scope":"./","display":"standalone",
- "background_color":"#E4E2DC","theme_color":"#E4E2DC","lang":"es",
- "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]},ensure_ascii=False,indent=1))
-for sub,pat in (("logos","*.webp"),("fonts","*.woff2"),("lib","*.js")):
-    d=os.path.join(OUT,sub); shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
-    origen={"fonts":"fuentes"}.get(sub,sub)
-    for p in glob.glob(os.path.join(F,origen,pat)): shutil.copy(p,d)
-# los ID de Drive solo los usa la versión dentro de Claude: en la web van vacíos
-t=re.sub(r'const FILE_ID = "[A-Za-z0-9_-]{25,}";','const FILE_ID = "";',t); t=re.sub(r'const INF_ID="[A-Za-z0-9_-]{25,}";','const INF_ID="";',t)
-# fuentes propias en lugar de Google Fonts
-G=re.search(r'<link rel="preconnect" href="https://fonts\.googleapis\.com">\n<link rel="preconnect" href="https://fonts\.gstatic\.com" crossorigin>\n<link rel="stylesheet" href="https://fonts\.googleapis\.com/css2\?[^"]*">\n',t)
-if G:
-    css=re.sub(r"/\*.*?\*/","",open(os.path.join(F,"fuentes","fuentes.css"),encoding="utf-8").read(),flags=re.S); css=re.sub(r"\s*\n\s*","",css)
-    t=t[:G.start()]+"<style>/* fuentes propias */"+css+"</style>\n"+t[G.end():]
-assert "fonts.googleapis" not in t and "fonts.gstatic" not in t, "queda alguna llamada a Google Fonts"
-for b in ("lib/xlsx-0.20.3.full.min.js","lib/chart-4.4.1.umd.js"): assert f'src="{b}"' in t, f"falta la etiqueta de {b}: si cambias de versión, actualiza este script"
-hs=" ".join("'sha256-%s'"%base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode() for s in re.findall(r"<script>(.*?)</script>",t,re.S))
-csp=("default-src 'none'; script-src %s 'self'; worker-src blob:; "
-     "connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; "
-     "style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; "
-     "base-uri 'none'; form-action 'none'; object-src 'none'")%hs
-assert t.count('<meta charset="utf-8">')==1
-t=t.replace('<meta charset="utf-8">','<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="%s">'%csp,1)
-open(os.path.join(OUT,"index.html"),"w",encoding="utf-8").write(t)
-# comprobaciones de seguridad
-malos=[]
-for root,ds,fs in os.walk(OUT):
+# Lo tuyo (cada cambio comprueba que encaja; si su web cambia y uno deja de encajar, se para y dice cuál):
+#  1. Logos que él no tiene: Alibaba y HEICO.
+#  2. «Tu cartera hoy» (Resumen, PC, modo claro) en verde bosque en lugar de su negro verdoso.
+#  3. Calendario: los dividendos que tu agente de los lunes encuentra anunciados (✓, su fecha e importe, y «En tu hoja: …»).
+#  4. sw.js (el modo sin conexión) no se mete con la app de tu hermano (…/cartera/hermano/).
+#  5. Tu número de versión (VERSION, abajo): súbelo en cada cambio; el móvil se recarga solo cuando cambia version.txt.
+#  6. Huellas de la política de seguridad (CSP) recalculadas y comprobación de que no se cuela ningún ID de script (AKfy…).
+# Para traer una versión nueva de su web: copia sus archivos a fuente/amigo/ (ver CLAUDE.md), sube VERSION por encima de
+# la suya y vuelve a construir.
+import os, re, sys, shutil, hashlib, base64, json
+VERSION = "v868"
+R = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+A = os.path.join(R, "fuente", "amigo"); OUT = os.path.join(R, "web")
+t = open(os.path.join(A, "index.html"), encoding="utf-8").read()
+
+def cambia(viejo, nuevo, n=1, regex=False):
+    global t
+    k = len(re.findall(viejo, t)) if regex else t.count(viejo)
+    if k != n: sys.exit(f"construir: no encaja ({k} coincidencias, se esperaban {n}): {viejo[:100]!r}")
+    t = re.sub(viejo, nuevo, t) if regex else t.replace(viejo, nuevo)
+
+# 1 · logos
+m = re.search(r'(<script type="application/json" id="logos">)(.*?)(</script>)', t, re.S)
+L = json.loads(m.group(2))
+L.update({"T:HKG:9988": "logos/5d5ab05df713.webp", "R:T:HKG:9988": 2.0,
+          "T:NYSE:HEI": "logos/3f22a666025e.webp", "R:T:NYSE:HEI": 1.488, "D:T:NYSE:HEI": 1})
+t = t[:m.start(2)] + json.dumps(L, ensure_ascii=False, separators=(",", ":")) + t[m.end(2):]
+
+# 2 · «Tu cartera hoy» en verde bosque (solo en claro; en oscuro, como la suya)
+i = t.rindex("</style>")
+t = t[:i] + '\n/* tuyo · «Tu cartera hoy» en verde bosque */\n:root[data-theme="light"] #v-resumen .zr .duo>#s-today{--h-bg:#2E4A3C;background:#2E4A3C!important}\n' + t[i:]
+
+# 3 · calendario: dividendos anunciados (vienen del agente en «dividendos»: ex, pago, importe por acción y moneda)
+cambia('\tconst calSanea = x => ({',
+       '\t// tuyo · dividendos que la empresa ya ha anunciado (los busca tu agente): fecha de pago, ex-dividendo, importe por acción y moneda\n'
+       '\tconst calDv = a => (Array.isArray(a) ? a.filter(x => x && typeof x === "object" && calF(x.pago) && isNum(x.importe) && x.importe > 0).slice(0, 12)\n'
+       '\t\t.map(x => ({ pago: calF(x.pago), ex: calF(x.ex), importe: +x.importe, moneda: typeof x.moneda === "string" && /^[A-Za-z]{3}$/.test(x.moneda) ? x.moneda.toUpperCase() : "EUR" })) : []);\n'
+       '\tconst calSanea = x => ({')
+cambia(r'(hora: p\.hora === "antes de la apertura" \|\| p\.hora === "tras el cierre" \? p\.hora : ""\n\t+\})(\n\t+\};)',
+       r'\1,\n\t\t\t\t\t\tdividendos: calDv(e.dividendos)\2', regex=True)
+cambia(r'(\t+hora: e\.proximos\.hora)(\n\t+\}\)\n\t+\);)', r'\1,\n\t\t\t\t\tdv: e.dividendos || []\2', regex=True)
+cambia('\t// todos los acontecimientos: resultados (últimos y próximos) y cobros',
+'''\t// tuyo · los cobros que quedan por venir: un dividendo anunciado por la empresa manda sobre el de tu hoja (el mismo pago si cae
+\t// a ±45 días): su fecha y tu importe real = acciones que tendrás en la fecha ex-dividendo × importe por acción × cambio a euros
+\tfunction calConf() {
+\t\tconst hk = calKey(calHoy()), out = [], anun = [], fxs = DATA.fx || {};
+\t\tCALT.forEach((c, t) => (c.dv || []).forEach(a => {
+\t\t\tconst pg = calYmd(a.pago); if (!pg || calKey(pg) < hk) return;
+\t\t\tconst ex = (a.ex && calYmd(a.ex)) || pg, fx = a.moneda === "EUR" ? 1 : fxs[a.moneda],
+\t\t\t\tacc = sum((DATA.tx || []).filter(r => r.ticker === t && r.bd instanceof Date && day(r.bd) <= ex && !(r.sd && day(r.sd) <= ex)), r => r.shares || 0);
+\t\t\tif (acc > 0) anun.push({ t, d: pg, v: isNum(fx) ? acc * a.importe * fx : null, ps: isNum(fx) ? a.importe * fx : null, usado: false });
+\t\t}));
+\t\t((DATA.dvm && DATA.dvm.pays) || []).forEach(p => {
+\t\t\tif (!(p.d instanceof Date) || !isNum(p.v) || calKey(day(p.d)) < hk) return;
+\t\t\tconst pd = day(p.d); let m = null;
+\t\t\tanun.forEach(a => { if (!a.usado && a.t === p.t && Math.abs(a.d - pd) <= 45 * DIA_MS && (!m || Math.abs(a.d - pd) < Math.abs(m.d - pd))) m = a; });
+\t\t\tif (!m) { out.push({ t: p.t, d: pd, v: p.v }); return; }
+\t\t\tm.usado = true; // ¿ha cambiado el dividendo por acción? (los dos en euros, para que no cuente el cambio de divisa)
+\t\t\tconst r = (DATA.dv || []).find(x => x.ticker === p.t && x.d instanceof Date && calKey(day(x.d)) === calKey(pd)), fh = r ? (r.cur === "EUR" ? 1 : fxs[r.cur]) : null,
+\t\t\t\tph = r && isNum(r.dps) && isNum(fh) ? r.dps * fh : null;
+\t\t\tout.push({ t: p.t, d: m.d, v: isNum(m.v) ? m.v : p.v, conf: true, hoja: p.v, hojaD: pd, sube: isNum(ph) && isNum(m.ps) && ph > 0 && Math.abs(m.ps / ph - 1) > 0.005 });
+\t\t});
+\t\tanun.filter(a => !a.usado && isNum(a.v)).forEach(a => out.push({ t: a.t, d: a.d, v: a.v, conf: true, nuevo: true }));
+\t\treturn out;
+\t}
+\t// en un dividendo confirmado, lo que ponía tu hoja si no coincide (importe o fecha), o que no está en ella
+\tconst calHojaT = e => {
+\t\tif (!e.conf) return "";
+\t\tif (e.nuevo) return "No está en tu hoja";
+\t\tconst x = [];
+\t\tif (e.sube && isNum(e.hoja)) x.push(eur(e.hoja, 2));
+\t\tif (e.hojaD && calKey(e.hojaD) !== calKey(e.d)) x.push(`${e.hojaD.getDate()}/${e.hojaD.getMonth() + 1}`);
+\t\treturn x.length ? "En tu hoja: " + x.join(" · ") : "";
+\t};
+\t// todos los acontecimientos: resultados (últimos y próximos) y cobros''')
+cambia('''\t\t((DATA.dvm && DATA.dvm.pays) || []).forEach(p => {
+\t\t\tif (p.d instanceof Date && isNum(p.v) && calKey(day(p.d)) >= hk)
+\t\t\t\tev.push({ k: "d", d: day(p.d), t: p.t, n: nom(p.t), v: p.v, pf: true, ok: true, ya: false });
+\t\t});''',
+'''\t\tcalConf().forEach(p => ev.push({ k: "d", d: p.d, t: p.t, n: nom(p.t), v: p.v, pf: true, ok: true, ya: false, conf: p.conf, nuevo: p.nuevo, hoja: p.hoja, hojaD: p.hojaD, sube: p.sube }));''')
+cambia('''\t\tconst cob = DATA.dv
+\t\t\t.filter(r => r.d instanceof Date)
+\t\t\t.map(r => ({ t: r.ticker, d: new Date(new Date(r.d).setHours(12, 0, 0, 0)), v: r.gross || 0, k: "c" }))
+\t\t\t.filter(e => e.d >= ini && e.d <= fin);''',
+'''\t\tconst hkC = calKey(calHoy()), cob = DATA.dv
+\t\t\t.filter(r => r.d instanceof Date && calKey(day(r.d)) < hkC)
+\t\t\t.map(r => ({ t: r.ticker, d: new Date(new Date(r.d).setHours(12, 0, 0, 0)), v: r.gross || 0, k: "c" }))
+\t\t\t.concat(calConf().map(p => ({ t: p.t, d: new Date(p.d.getFullYear(), p.d.getMonth(), p.d.getDate(), 12), v: p.v || 0, k: "c", conf: !!p.conf })))
+\t\t\t.filter(e => e.d >= ini && e.d <= fin);''')
+cambia('c.length ? gxE(sum(c, x => x.v)) : ""', 'c.length ? (c.every(x => x.conf) ? "✓\\u00A0" : "") + gxE(sum(c, x => x.v)) : ""')
+cambia('const der1 = e.k === "d" ? `<b class="num">${maEur(e.v, 2)}</b>`', 'const der1 = e.k === "d" ? `<b class="num">${e.conf && !pas ? "✓\\u00A0" : ""}${maEur(e.v, 2)}</b>`')
+cambia('const izq = e.k === "d" ? dia :', 'const izq = e.k === "d" ? dia + (e.conf && !pas && calHojaT(e) ? " · " + maEsc(calHojaT(e)) : "") :')
+
+# 5 · versión
+v0 = re.search(r'const VER(\s*)=(\s*)"(v\d+)"', t).group(3)
+if int(VERSION[1:]) <= int(v0[1:]): sys.exit(f"construir: VERSION ({VERSION}) tiene que ser mayor que la de su web ({v0})")
+cambia(r'const VER(\s*)=(\s*)"v\d+"', lambda m: f'const VER{m.group(1)}={m.group(2)}"{VERSION}"', regex=True)
+t = re.sub(r'\?v\d+"', f'?{VERSION}"', t)
+
+# 6 · huellas de la CSP
+hs = [base64.b64encode(hashlib.sha256(c.encode("utf-8")).digest()).decode()
+      for at, c in re.findall(r'<script(?![^>]*\bsrc=)([^>]*)>(.*?)</script>', t, re.S) if "application/json" not in at]
+cambia(r"script-src (?:'sha256-[A-Za-z0-9+/=]+' )+", lambda m: "script-src " + "".join(f"'sha256-{h}' " for h in hs), regex=True)
+
+# a web/: se borra todo menos hermano/ y se copia
+os.makedirs(OUT, exist_ok=True)
+for n in os.listdir(OUT):
+    if n == "hermano": continue
+    p = os.path.join(OUT, n); shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+for n in os.listdir(A):
+    if n in ("index.html", "ORIGEN.txt"): continue
+    s, d = os.path.join(A, n), os.path.join(OUT, n)
+    shutil.copytree(s, d) if os.path.isdir(s) else shutil.copy(s, d)
+sw = open(os.path.join(OUT, "sw.js"), encoding="utf-8").read()
+viejo = '\tif (ruta === "version.txt" || ruta === "sw.js") return;'
+if sw.count(viejo) != 1: sys.exit("construir: sw.js no encaja")
+sw = sw.replace(viejo, '\tif (ruta === "version.txt" || ruta === "sw.js" || ruta.startsWith("hermano/")) return; // tuyo: la app de tu hermano va aparte')
+open(os.path.join(OUT, "sw.js"), "w", encoding="utf-8").write(sw)
+open(os.path.join(OUT, "index.html"), "w", encoding="utf-8").write(t)
+open(os.path.join(OUT, "version.txt"), "w").write(VERSION + "\n")
+open(os.path.join(OUT, ".nojekyll"), "w").close()
+
+# comprobaciones: logos citados que existen, SRI de lib/ y nada del script
+mal = [f for f in sorted(set(re.findall(r'"(logos/[\w.-]+\.webp)"', t))) if not os.path.exists(os.path.join(OUT, f))]
+for src, integ in re.findall(r'<script[^>]*\bsrc="([^"?]+)[^"]*"[^>]*\bintegrity="([^"]+)"', t):
+    alg, h = integ.split("-", 1)
+    if base64.b64encode(hashlib.new(alg, open(os.path.join(OUT, src), "rb").read()).digest()).decode() != h: mal.append("SRI " + src)
+if mal: sys.exit("construir: faltan o no cuadran: " + ", ".join(mal))
+malos = []
+for root, ds, fs in os.walk(OUT):
+    if os.path.relpath(root, OUT).startswith("hermano"): continue
     for f in fs:
-        p=os.path.join(root,f)
-        if f.endswith(".gs") or f=="appsscript.json": malos.append(p); continue
-        if re.search(rb'AKfy[A-Za-z0-9_-]{30,}',open(p,"rb").read()): malos.append(p)
-if malos: sys.exit("NO PUBLIQUES: hay un ID de script o un archivo del script en "+", ".join(malos))
-print(f"web/ construida ({m.group(1)}): {len(re.findall(r'<script>',t))} scripts propios con huella · sin IDs de script")
+        p = os.path.join(root, f)
+        if f.endswith(".gs") or f == "appsscript.json" or re.search(rb'AKfy[A-Za-z0-9_-]{30,}', open(p, "rb").read()): malos.append(p)
+if malos: sys.exit("NO PUBLIQUES: hay un ID de script o un archivo del script en " + ", ".join(malos))
+print(f"web/ construida ({VERSION}, sobre la de tu amigo {v0}): {len(hs)} scripts con huella · sin IDs de script")

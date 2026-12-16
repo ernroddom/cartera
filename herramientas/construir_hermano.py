@@ -180,4 +180,4 @@ const VER=\"""")
 with tempfile.TemporaryDirectory() as d:
     html = os.path.join(d, "cartera.html"); open(html, "w", encoding="utf-8").write(t)
     env = dict(os.environ, HTML=html, SALIDA=os.path.join(R, "web", "hermano"), NOMBRE_APP=NOMBRE)
-    subprocess.run([sys.executable, os.path.join(R, "herramientas", "construir.py")], env=env, check=True)
+    subprocess.run([sys.executable, os.path.join(R, "herramientas", "construir_base.py")], env=env, check=True)
