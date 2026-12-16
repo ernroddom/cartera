@@ -3324,6 +3324,42 @@ html.lmono[data-theme="dark"] .zdl .lgb:not(.gr) img{filter:brightness(0) invert
 /* v439 · Posiciones: con la columna de 1100 px, la tabla ya no se ensancha con la pantalla (si no, «Peso» se quedaba sin sitio y su barra pisaba Rentabilidad) */
 @media (min-width:1201px){ #t-pos{--ex:0px} #t-pos th[data-k="name"]{width:176px} }
 
+/* v441 · Análisis: casillas de cada mes y caída desde el máximo */
+.zrm .zh2{margin-bottom:22px}
+.rmk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 24px;margin:0 0 26px}
+.rmk>div{display:flex;flex-direction:column}.rmk small{display:block;flex:1;font-size:var(--fs-11);color:var(--ink3);margin-bottom:4px}
+.rmk b{display:block;font-size:28px;font-weight:500;letter-spacing:-.01em;color:var(--ink)}
+.rmk b.pos{color:var(--pos)} .rmk b.neg{color:var(--neg)}
+.rmk p{grid-column:1/-1;margin:2px 0 0;font-size:var(--fs-12);color:var(--ink3)}
+.rmg{display:grid;gap:5px;align-items:center}
+.rmh{grid-template-columns:44px repeat(12,minmax(0,1fr)) 64px}
+.rmv{display:none;grid-template-columns:34px repeat(var(--n),minmax(0,1fr))}
+.rmm{font-size:var(--fs-11);color:var(--ink3);text-align:center}.rmm.r{text-align:right}
+.rmyl{font-size:var(--fs-11);color:var(--ink2);font-weight:600}
+.rmc{display:block;height:26px;line-height:26px;border-radius:6px;text-align:center;font-size:var(--fs-11);font-variant-numeric:tabular-nums}
+.rmc.lv0{background:var(--lv0);color:var(--ink2)}
+.rmc.lp1{background:var(--lp1);color:var(--lp1t)}.rmc.lp2{background:var(--lp2);color:var(--lp2t)}.rmc.lp3{background:var(--lp3);color:var(--lp3t)}.rmc.lp4{background:var(--lp4);color:var(--lp4t)}.rmc.lp5{background:var(--lp5);color:var(--lp5t)}
+.rmc.ln1{background:var(--ln1);color:var(--ln1t)}.rmc.ln2{background:var(--ln2);color:var(--ln2t)}.rmc.ln3{background:var(--ln3);color:var(--ln3t)}.rmc.ln4{background:var(--ln4);color:var(--ln4t)}.rmc.ln5{background:var(--ln5);color:var(--ln5t)}
+.rmy{text-align:right;font-size:var(--fs-11);font-weight:600;font-variant-numeric:tabular-nums}.rmy.pos{color:var(--pos)}.rmy.neg{color:var(--neg)}
+.rmv .rmy{text-align:center}
+.zdds .zh2{margin-bottom:34px}
+.zdd .ddp{position:relative;height:120px}
+.zdd svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.zdd .dda{fill:var(--neg-bg)}
+.zdd .ddl{fill:none;stroke:var(--neg);stroke-width:1.3;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.zdd .dd0{stroke:var(--neg-mid);stroke-width:1;vector-effect:non-scaling-stroke}
+.zdd .ddmx{position:absolute;right:0;top:-18px;font-size:var(--fs-11);color:var(--ink3)}
+.zdd .ddw{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--neg)}
+.zdd .ddwl{position:absolute;transform:translate(-50%,8px);font-size:var(--fs-11);font-weight:600;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.zdd .ddwl.izq{transform:translate(-100%,8px)}.zdd .ddwl.der{transform:translate(0,8px)}
+.zdd .ddx{position:relative;height:16px;margin-top:24px}
+.zdd .ddx span{position:absolute;font-size:var(--fs-11);color:var(--ink3)}
+@media (max-width:600.98px){
+  .rmh{display:none}.rmv{display:grid;gap:4px}
+  .rmc{height:24px;line-height:24px}
+  .rmk{gap:4px 12px} .rmk b{font-size:20px}
+  .zdd .ddp{height:100px}
+}
 </style>
 
 <div class="wrap">
@@ -3435,6 +3471,10 @@ html.lmono[data-theme="dark"] .zdl .lgb:not(.gr) img{filter:brightness(0) invert
     <div id="anat"></div>
     <div class="anat-cols" id="anat-l"></div>
   </section>
+
+  <!-- v441 · rentabilidad de cada mes sin contar lo aportado (casillas) y la peor caída desde un máximo -->
+  <section class="panel zrm" id="s-rm" aria-label="Rentabilidad de cada mes"><h2 class="zh zh2" id="rm-h"></h2><div class="rmk" id="rm-k"></div><div id="rm-g"></div></section>
+  <section class="zband zdds" id="s-dd" aria-label="Caídas desde el máximo"><h2 class="zh zh2" id="dd-h"></h2><div class="zdd" id="dd-c"></div></section>
 
   <!-- Trayectoria -->
   <section class="panel" id="s-tray">
@@ -4021,6 +4061,54 @@ function renderDvHead(){ const d=DATA, H=$("dv-h"), B=$("dv-b"); if(!d||!H||!B||
   const mx=Math.max(1,...M.map(x=>x.p+x.s));
   B.innerHTML=M.map(x=>{ const y=Math.floor(x.k/12), m=x.k%12, v=x.p+x.s, h=Math.round(v/mx*120), far=x.off<-5||x.off>6?" far":"";
     return `${x.off===0?`<div class="zhoy${far}" aria-hidden="true"><span>hoy</span></div>`:""}<div class="zb1${far}${x.off<0?" ya":""}" title="${MESL[m]} ${y}: ${eur(v)}"><span class="zv num">${v?nf(0).format(Math.round(v)):""}</span><span class="zbar" style="height:${h}px">${x.s?`<i class="sc" style="flex:${x.s}"></i>`:""}${x.p?`<i class="pd" style="flex:${x.p}"></i>`:""}</span><span class="zm">${MES[m].toLowerCase()}</span><span class="zy">${m===0||x.off===-11||x.off===-5?y:""}</span></div>`; }).join(""); }
+// v441 · rentabilidad de cada mes de tu cartera sin contar lo aportado (método de Dietz: la aportación del mes cuenta la mitad),
+// la misma cuenta para el MSCI World simulado de «Valor Mensual», y la caída desde el máximo con esos rendimientos encadenados
+function rmSerie(){ const e=evoRows().filter(r=>r.d instanceof Date&&isNum(r.v)); if(e.length<2) return null;
+  const out=[]; e.forEach((r,k)=>{ const t=day(r.d), a=isNum(r.a)?r.a:0;
+    let rv=null, ri=null;
+    if(k===0){ if(a>0){ rv=r.v/a-1; if(isNum(r.i)) ri=r.i/a-1; } }
+    else { const p=e[k-1], C=a-(isNum(p.a)?p.a:0), bv=p.v+C/2; if(bv>0) rv=(r.v-p.v-C)/bv;
+      if(isNum(r.i)&&isNum(p.i)&&p.i+C/2>0) ri=(r.i-p.i-C)/(p.i+C/2); }
+    out.push({y:t.getFullYear(), m:t.getMonth(), r:rv, ri}); });
+  return out.filter(x=>isNum(x.r)); }
+const rmNv=v=>{ const a=Math.abs(v)*100; return a<0.05?0:a<1?1:a<2.5?2:a<4?3:a<6?4:5; };
+const rmCls=v=>{ const n=rmNv(v); return n?(v>0?"lp":"ln")+n:"lv0"; };
+const rmTxt=v=>{ const t=nf(1).format(Math.abs(v*100)); return Math.abs(v)<0.0005?"0,0":(v>0?"+":"−")+t; };
+function renderRm(){ const H=$("rm-h"), K=$("rm-k"), G=$("rm-g"), DH=$("dd-h"), DC=$("dd-c"), S1=$("s-rm"), S2=$("s-dd"); if(!H||!DATA) return;
+  const S=rmSerie(); S1.hidden=S2.hidden=!S; if(!S) return;
+  const best=S.reduce((m,x)=>x.r>m.r?x:m,S[0]);
+  H.innerHTML=`Tu mejor mes fue ${MESL[best.m].toLowerCase()} de ${best.y}: ${pct(best.r,1,true)}.<span class="zs">Cada casilla es lo que ganó o perdió la cartera ese mes, sin contar lo que aportaste.</span>`;
+  // anualizadas: TIR (lo que ganas tú), rendimientos encadenados (lo que hacen tus acciones) y el MSCI con la misma cuenta
+  const ch=k=>S.reduce((g,x)=>g*(1+(isNum(x[k])?x[k]:0)),1), n=S.length, an=g=>n>=12?Math.pow(g,12/n)-1:g-1;
+  const twr=an(ch("r")), msci=S.every(x=>isNum(x.ri))?an(ch("ri")):null, tir=DATA.kpi&&isNum(DATA.kpi.tir)?DATA.kpi.tir:null;
+  const nota=!isNum(tir)?"":twr-tir>0.005?"Tú ganas algo menos porque aportaste más en meses caros.":tir-twr>0.005?"Tú ganas algo más porque aportaste más en meses baratos.":"Lo que ganas tú y lo que hacen tus acciones casi coinciden.";
+  const kb=(l,v,c)=>`<div><small>${l}</small><b class="num${c?" "+c:""}">${isNum(v)?pct(v,1):"—"}</b></div>`;
+  K.innerHTML=kb("Lo que has ganado tú · TIR",tir,"")+kb("Lo que han hecho tus acciones",twr,twr>=0?"pos":"neg")+(isNum(msci)?kb("MSCI World",msci,""):"")+(nota?`<p>${nota}${n<12?" Con menos de un año, sin anualizar.":""}</p>`:"");
+  // casillas: en el PC, un año por fila; en el móvil, un año por columna
+  const ys=[...new Set(S.map(x=>x.y))], at=(y,m)=>S.find(x=>x.y===y&&x.m===m), yr=y=>S.filter(x=>x.y===y).reduce((g,x)=>g*(1+x.r),1)-1;
+  const cel=(y,m)=>{ const x=at(y,m); return x?`<span class="rmc ${rmCls(x.r)}" title="${MESL[m]} ${y}: ${pct(x.r,1,true)}">${rmTxt(x.r)}</span>`:`<span></span>`; };
+  const ya=y=>{ const v=yr(y); return `<span class="rmy ${v>=0?"pos":"neg"}">${pct(v,1,true)||"0,0 %"}</span>`; };
+  const ml=MES.map(x=>x.toLowerCase());
+  G.innerHTML=`<div class="rmg rmh"><span></span>${ml.map(x=>`<span class="rmm">${x}</span>`).join("")}<span class="rmm r">Año</span>${ys.map(y=>`<span class="rmyl">${y}</span>${ml.map((_,m)=>cel(y,m)).join("")}${ya(y)}`).join("")}</div>`
+    +`<div class="rmg rmv" style="--n:${ys.length}"><span></span>${ys.map(y=>`<span class="rmm">${y}</span>`).join("")}${ml.map((x,m)=>`<span class="rmyl">${x}</span>${ys.map(y=>cel(y,m)).join("")}`).join("")}<span class="rmyl">Año</span>${ys.map(ya).join("")}</div>`;
+  // caída desde el máximo
+  let w=1, pk=1, pkI=-1; const D=S.map((x,k)=>{ w*=1+x.r; if(w>=pk){ pk=w; pkI=k; } return {dd:w/pk-1, pk:pkI}; });
+  let wi=0; D.forEach((x,k)=>{ if(x.dd<D[wi].dd) wi=k; }); const W=D[wi], L=D.length-1, lab=k=>`${MESL[S[k].m].toLowerCase()} de ${S[k].y}`;
+  const now=new Date(), last=S[L], esHoy=last.y===now.getFullYear()&&last.m===now.getMonth();
+  if(W.dd>-0.005){ DH.innerHTML=`Tu cartera no ha tenido caídas que contar.<span class="zs">Nunca ha bajado más de un 0,5 % desde su máximo.</span>`; DC.innerHTML=""; return; }
+  else { const rec=D.findIndex((x,k)=>k>wi&&x.dd>-0.0005);
+    const l1=`Tu peor caída fue del ${pct(-W.dd,1)}, en ${lab(wi)}, ${rec<0?"y aún no ha vuelto a su máximo":`y recuperó su máximo en ${lab(rec)}`}.`;
+    const C=D[L], l2=C.dd>-0.0005?(esHoy?"Hoy estás en máximos.":`Al cierre de ${lab(L)} estabas en máximos.`)
+      :`${esHoy?"Hoy estás":`Al cierre de ${lab(L)} estabas`} un ${pct(-C.dd,1)} por debajo del máximo de ${C.pk>=0?lab(C.pk):"tu primer mes"}.`;
+    DH.innerHTML=`${l1}<span class="zs">${l2}</span>`; }
+  const lo=Math.min(-0.01,W.dd)*1.08, X=k=>L?k/L*100:50, Y=v=>v/lo*100;
+  const pts=D.map((x,k)=>`${X(k).toFixed(2)},${Y(x.dd).toFixed(2)}`).join(" ");
+  const yl=[]; S.forEach((x,k)=>{ if(x.m===0||k===0) yl.push({k,y:x.y}); });
+  if(yl.length>1&&S[0].m>8) yl.shift();   // el primer año, si solo tiene un par de meses, no se pisa con el siguiente
+  const wx=X(wi);
+  DC.innerHTML=`<div class="ddp"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,0 ${pts} 100,0" class="dda"/><polyline points="${pts}" class="ddl"/><line x1="0" y1="0" x2="100" y2="0" class="dd0"/></svg>`
+    +`<span class="ddmx">máximo</span>${W.dd<=-0.005?`<i class="ddw" style="left:${wx}%;top:${Y(W.dd)}%"></i><span class="ddwl${wx>85?" izq":wx<15?" der":""}" style="left:${wx}%;top:${Y(W.dd)}%">−${nf(1).format(-W.dd*100)} %</span>`:""}</div>`
+    +`<div class="ddx">${yl.map(o=>`<span style="left:${X(o.k)}%">${o.y}</span>`).join("")}</div>`; }
 // v434 · Movimientos: la frase («652 movimientos ▾ en 3,5 años») y las barras de cada mes (lo que entra arriba, en oscuro;
 // lo que sale abajo, en beige), con los hitos de lo aportado. El desplegable cambia la pestaña de abajo
 const MH_TIPOS=[["todo","movimientos","movimiento"],["transacciones","compras y ventas","compra o venta"],["dividendos","dividendos","dividendo"],["aportaciones","aportaciones","aportación"],["ajustes","ajustes","ajuste"]];
@@ -4060,7 +4148,7 @@ function renderMh(){ const d=DATA, H=$("mh-h"), C=$("mh-c"); if(!d||!H||!C) retu
   C.innerHTML=`<div class="zmhs" style="height:${LT}px"></div><div class="zmb" style="--hu:${Hu}px">${cols}</div>${hs}`; }
 document.addEventListener("change",e=>{ if(e.target.id!=="mh-sel") return; navega(e.target.value,true); });
 alCambiar("(max-width:700.98px)",()=>{ if(DATA) renderMh(); });
-const VER="v440";   // la versión publicada, en el pie
+const VER="v441";   // la versión publicada, en el pie
 // supuestos de Trayectoria: empiezan en los de tu hoja; moverlos solo cambia lo que ves aquí, nunca tu hoja
 let traySup=null, traySup0=null, trayRaf=0, trayArrastre=false, trayPendiente=false;
 // COD-14: mientras arrastras un deslizador, la recarga no lo sustituye; al soltarlo, se pone al día
@@ -4285,7 +4373,7 @@ function render(d){
 
     renderPositions();
 
-  renderReparto(); renderAidx(); renderAh(); renderDvHead(); renderMh(); renderAct();
+  renderReparto(); renderAidx(); renderAh(); renderDvHead(); renderRm(); renderMh(); renderAct();
 
   const dm=d.dvm, yTot=dm.paidY+dm.schedY;
   const cg=(d.div&&d.div.cagr)||{};
