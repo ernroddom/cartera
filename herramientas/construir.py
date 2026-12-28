@@ -5,13 +5,14 @@
 #  1. Logos que él no tiene: Alibaba y HEICO.
 #  2. «Tu cartera hoy» (Resumen, PC, modo claro) en verde bosque en lugar de su negro verdoso.
 #  3. Calendario: los dividendos que tu agente de los lunes encuentra anunciados (✓, su fecha e importe, y «En tu hoja: …»).
+#     Y el cuadre: «Acciones de cobros previstos» cuenta las que tenías en la fecha de corte de cada dividendo anunciado.
 #  4. sw.js (el modo sin conexión) no se mete con la app de tu hermano (…/cartera/hermano/).
 #  5. Tu número de versión (VERSION, abajo): súbelo en cada cambio; el móvil se recarga solo cuando cambia version.txt.
 #  6. Huellas de la política de seguridad (CSP) recalculadas y comprobación de que no se cuela ningún ID de script (AKfy…).
 # Para traer una versión nueva de su web: copia sus archivos a fuente/amigo/ (ver CLAUDE.md), sube VERSION por encima de
 # la suya y vuelve a construir.
 import os, re, sys, shutil, hashlib, base64, json
-VERSION = "v868"
+VERSION = "v869"
 R = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 A = os.path.join(R, "fuente", "amigo"); OUT = os.path.join(R, "web")
 t = open(os.path.join(A, "index.html"), encoding="utf-8").read()
@@ -43,14 +44,16 @@ cambia(r'(hora: p\.hora === "antes de la apertura" \|\| p\.hora === "tras el cie
        r'\1,\n\t\t\t\t\t\tdividendos: calDv(e.dividendos)\2', regex=True)
 cambia(r'(\t+hora: e\.proximos\.hora)(\n\t+\}\)\n\t+\);)', r'\1,\n\t\t\t\t\tdv: e.dividendos || []\2', regex=True)
 cambia('\t// todos los acontecimientos: resultados (últimos y próximos) y cobros',
-'''\t// tuyo · los cobros que quedan por venir: un dividendo anunciado por la empresa manda sobre el de tu hoja (el mismo pago si cae
+'''\t// tuyo · las acciones con derecho a un dividendo: compradas antes de la fecha ex-dividendo y no vendidas antes de ella
+\tconst calAcc = (d, t, ex) => sum((d.tx || []).filter(r => r.ticker === t && r.bd instanceof Date && day(r.bd) <= ex && !(r.sd && day(r.sd) <= ex)), r => r.shares || 0);
+\t// tuyo · los cobros que quedan por venir: un dividendo anunciado por la empresa manda sobre el de tu hoja (el mismo pago si cae
 \t// a ±45 días): su fecha y tu importe real = acciones que tendrás en la fecha ex-dividendo × importe por acción × cambio a euros
 \tfunction calConf() {
 \t\tconst hk = calKey(calHoy()), out = [], anun = [], fxs = DATA.fx || {};
 \t\tCALT.forEach((c, t) => (c.dv || []).forEach(a => {
 \t\t\tconst pg = calYmd(a.pago); if (!pg || calKey(pg) < hk) return;
 \t\t\tconst ex = (a.ex && calYmd(a.ex)) || pg, fx = a.moneda === "EUR" ? 1 : fxs[a.moneda],
-\t\t\t\tacc = sum((DATA.tx || []).filter(r => r.ticker === t && r.bd instanceof Date && day(r.bd) <= ex && !(r.sd && day(r.sd) <= ex)), r => r.shares || 0);
+\t\t\t\tacc = calAcc(DATA, t, ex);
 \t\t\tif (acc > 0) anun.push({ t, d: pg, v: isNum(fx) ? acc * a.importe * fx : null, ps: isNum(fx) ? a.importe * fx : null, usado: false });
 \t\t}));
 \t\t((DATA.dvm && DATA.dvm.pays) || []).forEach(p => {
@@ -93,6 +96,42 @@ cambia('''\t\tconst cob = DATA.dv
 cambia('c.length ? gxE(sum(c, x => x.v)) : ""', 'c.length ? (c.every(x => x.conf) ? "✓\\u00A0" : "") + gxE(sum(c, x => x.v)) : ""')
 cambia('const der1 = e.k === "d" ? `<b class="num">${maEur(e.v, 2)}</b>`', 'const der1 = e.k === "d" ? `<b class="num">${e.conf && !pas ? "✓\\u00A0" : ""}${maEur(e.v, 2)}</b>`')
 cambia('const izq = e.k === "d" ? dia :', 'const izq = e.k === "d" ? dia + (e.conf && !pas && calHojaT(e) ? " · " + maEsc(calHojaT(e)) : "") :')
+
+# 3b · cuadre: en un cobro previsto cuya fecha ex-dividendo ya ha pasado, valen las acciones que tenías entonces, no las de hoy
+# (lo que compres después no cobra ese dividendo y lo que vendas después sí). Sin fecha anunciada, o si aún no ha llegado, las de hoy.
+cambia('''\t\tconst nAcc = v => `${nf(v % 1 ? 2 : 0).format(v)} ${v === 1 ? "acción" : "acciones"}`,
+\t\t\tmal = [...g.values()]
+\t\t\t\t.map(x => ({ ...x, p: tk.get(x.r.ticker) }))
+\t\t\t\t.map(x => ({ ...x, c: x.p ? x.p.shares || 0 : 0 }))''',
+'''\t\t// tuyo · la fecha ex-dividendo ya pasada de un cobro: la del dividendo anunciado más cercano (a ±45 días), si ese cobro es también el más cercano a él
+\t\tconst G = [...g.values()], lejos = (r, a) => Math.abs(day(r.d) - calYmd(a.pago)),
+\t\t\tcorte = r => {
+\t\t\t\tconst a = ((CALT.get(r.ticker) || {}).dv || []).slice().sort((x, y) => lejos(r, x) - lejos(r, y))[0];
+\t\t\t\tif (!a || !a.ex || lejos(r, a) > 45.5 * 864e5 || G.some(x => x.r.ticker === r.ticker && lejos(x.r, a) < lejos(r, a))) return null;
+\t\t\t\tconst ex = calYmd(a.ex);
+\t\t\t\treturn ex <= calHoy() ? ex : null;
+\t\t\t};
+\t\tconst nAcc = v => `${nf(v % 1 ? 2 : 0).format(v)} ${v === 1 ? "acción" : "acciones"}`,
+\t\t\tmal = G
+\t\t\t\t.map(x => ({ ...x, p: tk.get(x.r.ticker), ex: corte(x.r) }))
+\t\t\t\t.map(x => ({ ...x, c: x.ex ? calAcc(d, x.r.ticker, x.ex) : x.p ? x.p.shares || 0 : 0 }))''')
+cambia('''pero ${x.c ? `en cartera''', '''pero ${x.ex ? `al llegar su fecha de corte (${cqF(x.ex)}) tenías ${x.c ? nAcc(x.c) : "ninguna"}` : x.c ? `en cartera''')
+# y si las fechas del agente llegan después de la hoja, se vuelve a mirar (y se repinta solo si cambia el resultado)
+cambia('''\t\tif (DATA) {
+\t\t\tdrawn.universo = null;
+\t\t\tpRowsFor = null;''',
+'''\t\tif (DATA) {
+\t\t\tconst n = cqAccPrev(DATA, DATA.pos), i = DATA.check.findIndex(c => c.l === n.l);
+\t\t\tif (i >= 0 && (DATA.check[i].a !== n.a || DATA.check[i].note !== n.note)) {
+\t\t\t\tDATA.check[i] = n;
+\t\t\t\tsetTimeout(() => {
+\t\t\t\t\tconst an = document.documentElement.classList.contains("m-app") ? maAncla() : null;
+\t\t\t\t\trender({ ...DATA }); // una copia: el móvil no repinta si le llega el mismo objeto
+\t\t\t\t\tif (an) maSostiene(an);
+\t\t\t\t}, 0);
+\t\t\t}
+\t\t\tdrawn.universo = null;
+\t\t\tpRowsFor = null;''')
 
 # 5 · versión
 v0 = re.search(r'const VER(\s*)=(\s*)"(v\d+)"', t).group(3)
