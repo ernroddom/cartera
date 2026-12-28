@@ -2,24 +2,24 @@
 <html lang="es">
 <meta charset="utf-8">
 <style>@media (max-width:520px){html{background:#18211C}@media (prefers-color-scheme:dark){html{background:#2B2B29}}}</style>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iePbAMIoQzEGVq6vr43L1lr1O6rzFn5yZsMCl/3qrws=' 'sha256-k+6RRFS2t8ZbpEezwqP2OjTiUfs8VM1V3V2uSZfE4C0=' 'self'; worker-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iePbAMIoQzEGVq6vr43L1lr1O6rzFn5yZsMCl/3qrws=' 'sha256-LhnTRf2Q49iDjsA64Lnsyb++Xnhl83/QkVNGQixRbeo=' 'self'; worker-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cartera">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="manifest" href="manifest.webmanifest?v868">
+<link rel="manifest" href="manifest.webmanifest?v869">
 <meta name="viewport" id="m-vp" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#18211C" media="(max-device-width: 520px) and (prefers-color-scheme: light)">
 <meta name="theme-color" content="#2B2B29" media="(max-device-width: 520px) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#E4E2DC" media="(min-device-width: 521px) and (prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F0F0E" media="(min-device-width: 521px) and (prefers-color-scheme: dark)">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v868">
-<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v868">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v868">
-<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="arranque-claro-1206x2622.png?v868">
-<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="arranque-oscuro-1206x2622.png?v868">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v869">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v869">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v869">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="arranque-claro-1206x2622.png?v869">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="arranque-oscuro-1206x2622.png?v869">
 <title>Cartera</title>
 <script>document.documentElement.lang="es"; if(window.top!==window.self) document.documentElement.style.display="none";   /* dentro de un marco de otra web, no se enseña */
   /* el tema queda SIEMPRE escrito en data-theme («dark» o «light»): el que eligió la persona o, si no eligió, el del sistema (y lo sigue si cambia).
@@ -4173,14 +4173,22 @@ html.m-sub #ma-tabs button.on svg{stroke-width:inherit}
 				}
 				x.acc += r.shares;
 			});
+		// tuyo · la fecha ex-dividendo ya pasada de un cobro: la del dividendo anunciado más cercano (a ±45 días), si ese cobro es también el más cercano a él
+		const G = [...g.values()], lejos = (r, a) => Math.abs(day(r.d) - calYmd(a.pago)),
+			corte = r => {
+				const a = ((CALT.get(r.ticker) || {}).dv || []).slice().sort((x, y) => lejos(r, x) - lejos(r, y))[0];
+				if (!a || !a.ex || lejos(r, a) > 45.5 * 864e5 || G.some(x => x.r.ticker === r.ticker && lejos(x.r, a) < lejos(r, a))) return null;
+				const ex = calYmd(a.ex);
+				return ex <= calHoy() ? ex : null;
+			};
 		const nAcc = v => `${nf(v % 1 ? 2 : 0).format(v)} ${v === 1 ? "acción" : "acciones"}`,
-			mal = [...g.values()]
-				.map(x => ({ ...x, p: tk.get(x.r.ticker) }))
-				.map(x => ({ ...x, c: x.p ? x.p.shares || 0 : 0 }))
+			mal = G
+				.map(x => ({ ...x, p: tk.get(x.r.ticker), ex: corte(x.r) }))
+				.map(x => ({ ...x, c: x.ex ? calAcc(d, x.r.ticker, x.ex) : x.p ? x.p.shares || 0 : 0 }))
 				.filter(x => Math.abs(x.acc - x.c) > 1e-6)
 				.sort((a, b) => a.r.d - b.r.d);
 		const una = x =>
-			`${(x.p && x.p.name) || x.r.name || x.r.ticker}, cobro del ${cqF(x.r.d)}: apuntadas ${nAcc(x.acc)}, pero ${x.c ? `en cartera tienes ${nAcc(x.c)}` : "ya no tienes ninguna en cartera"}`;
+			`${(x.p && x.p.name) || x.r.name || x.r.ticker}, cobro del ${cqF(x.r.d)}: apuntadas ${nAcc(x.acc)}, pero ${x.ex ? `al llegar su fecha de corte (${cqF(x.ex)}) tenías ${x.c ? nAcc(x.c) : "ninguna"}` : x.c ? `en cartera tienes ${nAcc(x.c)}` : "ya no tienes ninguna en cartera"}`;
 		const note = mal.length ? mal.slice(0, 3).map(una).join(" · ") + (mal.length > 3 ? ` (y ${mal.length - 3} más)` : "") + "." : "";
 		const emp = [...new Set(mal.map(x => (x.p && x.p.name) || x.r.name || x.r.ticker))];
 		return {
@@ -5117,7 +5125,7 @@ html.m-sub #ma-tabs button.on svg{stroke-width:inherit}
 		});
 		return out;
 	}
-	const VER = "v868"; // la versión publicada, en el pie
+	const VER = "v869"; // la versión publicada, en el pie
 	// supuestos de Trayectoria: empiezan en los de tu hoja; moverlos solo cambia lo que ves aquí, nunca tu hoja
 	let traySup = null,
 		traySup0 = null,
@@ -7679,6 +7687,15 @@ html.m-sub #ma-tabs button.on svg{stroke-width:inherit}
 				})
 			);
 		if (DATA) {
+			const n = cqAccPrev(DATA, DATA.pos), i = DATA.check.findIndex(c => c.l === n.l);
+			if (i >= 0 && (DATA.check[i].a !== n.a || DATA.check[i].note !== n.note)) {
+				DATA.check[i] = n;
+				setTimeout(() => {
+					const an = document.documentElement.classList.contains("m-app") ? maAncla() : null;
+					render({ ...DATA }); // una copia: el móvil no repinta si le llega el mismo objeto
+					if (an) maSostiene(an);
+				}, 0);
+			}
 			drawn.universo = null;
 			pRowsFor = null;
 			if (!document.documentElement.classList.contains("m-app")) {
@@ -7689,6 +7706,8 @@ html.m-sub #ma-tabs button.on svg{stroke-width:inherit}
 		return true;
 	}
 	calSync();
+	// tuyo · las acciones con derecho a un dividendo: compradas antes de la fecha ex-dividendo y no vendidas antes de ella
+	const calAcc = (d, t, ex) => sum((d.tx || []).filter(r => r.ticker === t && r.bd instanceof Date && day(r.bd) <= ex && !(r.sd && day(r.sd) <= ex)), r => r.shares || 0);
 	// tuyo · los cobros que quedan por venir: un dividendo anunciado por la empresa manda sobre el de tu hoja (el mismo pago si cae
 	// a ±45 días): su fecha y tu importe real = acciones que tendrás en la fecha ex-dividendo × importe por acción × cambio a euros
 	function calConf() {
@@ -7696,7 +7715,7 @@ html.m-sub #ma-tabs button.on svg{stroke-width:inherit}
 		CALT.forEach((c, t) => (c.dv || []).forEach(a => {
 			const pg = calYmd(a.pago); if (!pg || calKey(pg) < hk) return;
 			const ex = (a.ex && calYmd(a.ex)) || pg, fx = a.moneda === "EUR" ? 1 : fxs[a.moneda],
-				acc = sum((DATA.tx || []).filter(r => r.ticker === t && r.bd instanceof Date && day(r.bd) <= ex && !(r.sd && day(r.sd) <= ex)), r => r.shares || 0);
+				acc = calAcc(DATA, t, ex);
 			if (acc > 0) anun.push({ t, d: pg, v: isNum(fx) ? acc * a.importe * fx : null, ps: isNum(fx) ? a.importe * fx : null, usado: false });
 		}));
 		((DATA.dvm && DATA.dvm.pays) || []).forEach(p => {
@@ -19754,7 +19773,7 @@ html.m-sub #ma-tabs button.on svg{stroke-width:inherit}
 	// modo sin conexión: sin cobertura, la app abre con la última copia guardada (sw.js; con cobertura, siempre la versión nueva)
 	if ("serviceWorker" in navigator && location.protocol === "https:")
 		addEventListener("load", () => {
-			navigator.serviceWorker.register("sw.js?v868").catch(e => console.warn("Cartera · modo sin conexión:", e));
+			navigator.serviceWorker.register("sw.js?v869").catch(e => console.warn("Cartera · modo sin conexión:", e));
 		});
 })();
 </script>
