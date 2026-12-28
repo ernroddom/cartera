@@ -123,3 +123,6 @@ y puede que le falten partes (universo de candidatas, valoraciones, proyección�
   `fuente/amigo/` (+ los 2 logos propios), subir VERSION y construir; si un cambio no encaja, adaptarlo a su código nuevo.
   `fuente/cartera.html` (v441) queda solo como archivo de lo anterior; la app del hermano sigue igual (`fuente/hermano-base.html`,
   construida con `construir_base.py`, la antigua `construir.py`).
+- **Cuadre, «Acciones de cobros previstos» (v869):** en un cobro previsto cuya fecha ex-dividendo ya ha pasado cuenta las acciones que
+  tenía entonces (Transacciones), no las de hoy. La fecha sale de `dividendos[].ex` del agente de los lunes (`CALT`), emparejada a ±45
+  días; si el agente no la da o aún no ha llegado, compara con las de hoy. Va como parche en `construir.py` (3b), no en `fuente/amigo/`.
